@@ -9,43 +9,51 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-ivory-50 text-charcoal-900 antialiased;
+  }
+
+  h1, h2, h3, .font-serif {
+    font-family: 'Playfair Display', Georgia, serif;
   }
 }
 
 @layer utilities {
   .glass-card {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(253, 252, 247, 0.9);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(226, 232, 240, 0.8);
+    border: 1px solid rgba(205, 221, 210, 0.6);
   }
 
-  .glass-card-dark {
-    background: rgba(15, 23, 42, 0.85);
+  .glass-card-lavender {
+    background: rgba(243, 232, 255, 0.7);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(51, 65, 85, 0.8);
+    border: 1px solid rgba(216, 180, 254, 0.5);
   }
 
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600;
+  .text-gradient-creative {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-sage-700 via-charcoal-900 to-lavender-700;
+  }
+
+  .text-gradient-peach {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-peach-600 via-lavender-600 to-sage-600;
   }
 }
 
 /* Custom scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #FAF7F0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #CDDDD2;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #8AAB96;
 }

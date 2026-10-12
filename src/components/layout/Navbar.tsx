@@ -1,84 +1,97 @@
 import React, { useState } from 'react';
-import { Printer, MessageCircle, Menu, X, FileText, ShieldCheck } from 'lucide-react';
+import { MessageCircle, Menu, X, Sparkles, BookOpen, Compass, Search } from 'lucide-react';
+import { GPRESS_BRAND } from '../../config/brand';
 import { buildWhatsAppLink } from '../../utils/whatsapp';
 
 interface NavbarProps {
   onOpenCalculator: () => void;
+  onOpenTracking: () => void;
+  onOpenAdmin: () => void;
+  onOpenCustomRequest: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenCalculator }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  onOpenCalculator,
+  onOpenTracking,
+  onOpenAdmin,
+  onOpenCustomRequest,
+}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const whatsappInquiryUrl = buildWhatsAppLink({});
 
   const navLinks = [
-    { name: 'Instant Calculator', href: '#calculator', onClick: onOpenCalculator },
-    { name: 'Products & Stationery', href: '#products' },
-    { name: 'Thesis Hardcover', href: '#thesis' },
-    { name: 'How It Works', href: '#how-it-works' },
-    { name: 'Reviews', href: '#reviews' },
-    { name: 'FAQ', href: '#faq' },
+    { name: 'Shop by Inspiration', href: '#inspiration' },
+    { name: 'All Products', href: '#products' },
+    { name: 'Instant PDF Calculator', href: '#calculator', onClick: onOpenCalculator },
+    { name: 'For Students', href: '#students' },
+    { name: 'Custom Books & Journals', href: '#journals' },
+    { name: 'Wall Art', href: '#wall-art' },
+    { name: 'Custom Requests', href: '#custom-requests', onClick: onOpenCustomRequest },
+    { name: 'Track Order', href: '#track', onClick: onOpenTracking },
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 transition-all">
+    <header className="sticky top-0 z-40 bg-ivory-50/95 backdrop-blur-md border-b border-sage-200/80 transition-all shadow-soft">
       {/* Top Banner Notice */}
-      <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white text-xs py-1.5 px-4">
+      <div className="bg-gradient-to-r from-sage-700 via-charcoal-900 to-lavender-900 text-ivory-100 text-xs py-1.5 px-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/30 text-emerald-100 border border-emerald-400/30">
-              🇵🇰 Pakistan Delivery
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-sage-500/30 text-sage-100 border border-sage-400/30">
+              🌿 Studio Craft
             </span>
-            <span className="hidden sm:inline text-emerald-100">
-              Free nationwide delivery on orders over Rs. 3,500! Next-day express in Lahore & Islamabad.
+            <span className="hidden sm:inline text-ivory-200">
+              {GPRESS_BRAND.fullName} — Artisan printing, custom binding & personalized journals in Pakistan.
             </span>
           </div>
-          <div className="flex items-center space-x-4 text-emerald-100 text-xs">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              HEC Thesis Approved
-            </span>
-            <a
-              href="https://wa.me/923001234567"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white underline font-medium"
+          <div className="flex items-center space-x-4 text-xs">
+            <button
+              onClick={onOpenTracking}
+              className="hover:text-white underline font-medium text-sage-200"
             >
-              Helpline: 0300 1234567
-            </a>
+              Track Order
+            </button>
+            <button
+              onClick={onOpenAdmin}
+              className="text-[11px] text-lavender-200 hover:text-white font-medium px-2 py-0.5 rounded bg-white/10"
+            >
+              Studio Staff
+            </button>
           </div>
         </div>
       </div>
 
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
-          {/* Logo */}
+        <div className="flex items-center justify-between h-18 sm:h-20">
+          {/* Brand Logo */}
           <div className="flex items-center">
-            <a href="#" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
-                <Printer className="w-5 h-5" />
+            <a href="#" className="flex items-center gap-3 group">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sage-600 to-charcoal-800 flex items-center justify-center text-ivory-50 shadow-md group-hover:scale-105 transition-transform border border-sage-300/40">
+                <span className="font-serif font-bold text-lg tracking-wider">G</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
-                  PrintOS
-                  <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded">
-                    PK
+                <span className="text-xl font-serif font-bold tracking-tight text-charcoal-900 flex items-center gap-1.5">
+                  {GPRESS_BRAND.name}
+                  <span className="text-[10px] font-sans font-semibold tracking-wider uppercase px-1.5 py-0.2 rounded bg-sage-100 text-sage-800 border border-sage-200">
+                    Press
                   </span>
                 </span>
-                <span className="text-[10px] text-slate-500 font-medium">Digital & Offset Print Engine</span>
+                <span className="text-[10px] text-charcoal-500 font-sans tracking-wide">
+                  {GPRESS_BRAND.tagline}
+                </span>
               </div>
             </a>
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2">
-            {navLinks.map((link) => (
+          <nav className="hidden xl:flex items-center space-x-1">
+            {navLinks.slice(0, 7).map((link) => (
               <a
                 key={link.name}
                 href={link.href}
                 onClick={link.onClick}
-                className="px-3 py-2 text-sm font-medium text-slate-700 hover:text-emerald-700 hover:bg-slate-100/70 rounded-lg transition-colors"
+                className="px-3 py-2 text-xs font-semibold text-charcoal-700 hover:text-sage-800 hover:bg-sage-100/60 rounded-xl transition-colors"
               >
                 {link.name}
               </a>
@@ -86,57 +99,50 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCalculator }) => {
           </nav>
 
           {/* Action CTAs */}
-          <div className="hidden sm:flex items-center gap-3">
-            {/* WhatsApp Quick Button */}
+          <div className="hidden sm:flex items-center gap-2.5">
+            {/* WhatsApp Contact */}
             <a
               href={whatsappInquiryUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded-xl transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-sage-800 bg-sage-100/80 hover:bg-sage-200/80 border border-sage-300/60 rounded-xl transition-all"
             >
-              <div className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </div>
-              <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp</span>
+              <MessageCircle className="w-3.5 h-3.5 text-sage-700" />
+              <span>Studio Chat</span>
             </a>
 
-            {/* Calculate / Upload Button */}
+            {/* Instant Calculator CTA */}
             <button
               onClick={onOpenCalculator}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl shadow-sm shadow-emerald-700/20 hover:shadow-md transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-sage-700 via-charcoal-800 to-charcoal-900 hover:from-sage-800 hover:to-black rounded-xl shadow-soft hover:shadow-float transition-all active:scale-95"
             >
-              <FileText className="w-4 h-4" />
-              <span>Calculate & Order</span>
+              <Compass className="w-3.5 h-3.5 text-peach-300" />
+              <span>PDF Calculator</span>
             </button>
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex items-center sm:hidden gap-2">
-            <a
-              href={whatsappInquiryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-2 text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200"
-              aria-label="WhatsApp"
+          {/* Mobile menu trigger */}
+          <div className="flex items-center xl:hidden gap-2">
+            <button
+              onClick={onOpenTracking}
+              className="p-2 text-xs font-semibold text-charcoal-700 bg-sage-100 rounded-lg sm:hidden"
             >
-              <MessageCircle className="w-5 h-5" />
-            </a>
+              Track
+            </button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              className="p-2 rounded-xl text-charcoal-700 hover:bg-sage-100"
               aria-label="Toggle Menu"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6 text-charcoal-800" />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3">
+        <div className="xl:hidden border-b border-sage-200 bg-ivory-50 px-4 pt-3 pb-6 space-y-3">
           <div className="space-y-1">
             {navLinks.map((link) => (
               <a
@@ -146,32 +152,31 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenCalculator }) => {
                   setMobileMenuOpen(false);
                   if (link.onClick) link.onClick();
                 }}
-                className="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-700"
+                className="block px-3 py-2.5 rounded-xl text-sm font-medium text-charcoal-800 hover:bg-sage-100 hover:text-sage-900"
               >
                 {link.name}
               </a>
             ))}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+          <div className="pt-3 border-t border-sage-200/60 flex flex-col gap-2">
             <button
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenCalculator();
               }}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-white font-medium bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md"
+              className="w-full py-3 px-4 rounded-xl text-white font-bold text-xs bg-sage-700 shadow-sm"
             >
-              <FileText className="w-5 h-5" />
-              Upload PDF & Calculate
+              Instant PDF Price Calculator
             </button>
             <a
               href={whatsappInquiryUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-emerald-800 font-medium bg-emerald-50 border border-emerald-200"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sage-900 font-semibold text-xs bg-sage-100 border border-sage-300"
             >
-              <MessageCircle className="w-5 h-5 text-emerald-600" />
-              Chat on WhatsApp (0300 1234567)
+              <MessageCircle className="w-4 h-4 text-sage-700" />
+              WhatsApp Studio Helpline
             </a>
           </div>
         </div>

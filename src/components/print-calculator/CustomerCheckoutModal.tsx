@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { CustomerOrderData, PrintJobConfig, PriceBreakdown, PdfFileInfo } from '../../types';
+import { CustomerOrderData, PrintJobConfig, PriceBreakdown, PdfFileInfo, PaymentMethod } from '../../types';
 import { CityDeliveryInfo, PAKISTAN_CITIES } from '../../config/cities';
 import { formatPKR } from '../../utils/formatters';
 import { buildWhatsAppLinkFromOrder } from '../../utils/whatsapp';
+import { OrderService } from '../../services/orderService';
+import { openPrintableDocument } from '../../utils/invoiceGenerator';
+import { GPRESS_BRAND } from '../../config/brand';
 import confetti from 'canvas-confetti';
 import {
   X,
@@ -11,6 +14,8 @@ import {
   MapPin,
   CreditCard,
   MessageCircle,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface CustomerCheckoutModalProps {
@@ -38,7 +43,7 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
   const [address, setAddress] = useState('');
   const [city, setCity] = useState(selectedCity.name);
   const [specialInstructions, setSpecialInstructions] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bank_transfer' | 'easypaisa_jazzcash'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('easypaisa');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<CustomerOrderData | null>(null);
@@ -47,7 +52,7 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!fullName.trim()) errs.fullName = 'Please enter your full name';
+    if (!fullName.trim()) errs.fullName = 'Please enter your name';
     
     const cleanedPhone = phone.replace(/\D/g, '');
     if (!cleanedPhone || cleanedPhone.length < 10) {
@@ -59,87 +64,80 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
     }
 
     if (!address.trim() || address.length < 5) {
-      errs.address = 'Please enter complete delivery address with house/street number';
+      errs.address = 'Please enter complete street or campus address';
     }
 
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
 
-    const generatedId = `POS-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const newOrder: CustomerOrderData = {
-      orderId: generatedId,
-      fullName: fullName.trim(),
-      phone: phone.trim(),
-      email: email.trim() || 'guest@printos.pk',
-      city,
-      deliveryAddress: address.trim(),
-      specialInstructions: specialInstructions.trim() || undefined,
-      paymentMethod,
-      createdAt: new Date().toISOString(),
-      pdfInfo: pdfInfo || {
-        name: 'Custom Document',
-        pageCount: pricing.totalPages,
-        size: 0,
-      },
-      config,
-      pricing,
-      status: 'pending',
-    };
-
-    // Save to local storage for persistence
     try {
-      const existing = JSON.parse(localStorage.getItem('printos_orders') || '[]');
-      existing.unshift(newOrder);
-      localStorage.setItem('printos_orders', JSON.stringify(existing));
-    } catch (e) {
-      console.warn('Could not save to localStorage', e);
-    }
-
-    // Trigger celebration confetti
-    try {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 },
+      const newOrder = await OrderService.createOrder({
+        fullName,
+        phone,
+        email,
+        city,
+        deliveryAddress: address,
+        specialInstructions,
+        paymentMethod,
+        config,
+        clientGrandTotal: pricing.grandTotal,
+        pdfInfo: pdfInfo ? {
+          ...pdfInfo,
+          storagePath: `orders/pending/${Date.now()}_${pdfInfo.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
+        } : {
+          name: 'Custom Document',
+          pageCount: pricing.totalPages,
+          size: 0,
+        },
       });
-    } catch {
-      // ignore in test environments
-    }
 
-    setTimeout(() => {
-      setIsSubmitting(false);
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
+      } catch {
+        // ignore in tests
+      }
+
       setPlacedOrder(newOrder);
       onOrderPlaced(newOrder);
-    }, 400);
+    } catch (err) {
+      console.error('Failed to create order:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-charcoal-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="relative w-full max-w-2xl bg-ivory-50 rounded-3xl shadow-float border border-sage-200 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-emerald-800 to-teal-900 text-white p-6 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-sage-800 via-charcoal-900 to-charcoal-950 text-white p-6 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-700/60 text-emerald-200 px-2 py-0.5 rounded">
-              Secure Checkout
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-sage-700/60 text-sage-200 px-2 py-0.5 rounded">
+              {GPRESS_BRAND.fullName} • Checkout
             </span>
-            <h3 className="text-xl font-bold mt-1">Complete Your Printing Order</h3>
-            <p className="text-xs text-emerald-200/90 mt-0.5">
-              Cash on delivery available across all Pakistani cities
+            <h3 className="text-xl font-serif font-bold mt-1 text-ivory-50">
+              Confirm Your Printing Order
+            </h3>
+            <p className="text-xs text-sage-200 mt-0.5">
+              Secure manual payment recording & confidential document handling
             </p>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -147,78 +145,71 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
         {!placedOrder ? (
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
             {/* Quick Summary Pill */}
-            <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 flex items-center justify-between">
+            <div className="bg-white border border-sage-200/90 rounded-2xl p-4 flex items-center justify-between shadow-xs">
               <div>
-                <p className="text-xs text-slate-500">Order Total ({config.copies} {config.copies > 1 ? 'copies' : 'copy'}):</p>
-                <p className="text-xl font-extrabold text-slate-900">{formatPKR(pricing.grandTotal)}</p>
+                <p className="text-xs text-charcoal-500">Order Total ({config.copies} {config.copies > 1 ? 'copies' : 'copy'}):</p>
+                <p className="text-2xl font-serif font-bold text-charcoal-900">{formatPKR(pricing.grandTotal)}</p>
               </div>
               <div className="text-right text-xs">
-                <span className="font-semibold text-slate-800">{pricing.totalPages} Pages</span>
-                <p className="text-emerald-700 font-medium">
-                  {pricing.deliveryFee === 0 ? 'Free Shipping' : `Shipping ${formatPKR(pricing.deliveryFee)}`}
+                <span className="font-semibold text-charcoal-800">{pricing.totalPages} Total Pages</span>
+                <p className="text-sage-700 font-medium">
+                  {pricing.deliveryFee === 0 ? 'Free Shipping Qualified' : `Delivery ${formatPKR(pricing.deliveryFee)}`}
                 </p>
               </div>
             </div>
 
-            {/* Customer Contact Details */}
+            {/* Customer Information */}
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <User className="w-4 h-4 text-emerald-600" />
-                Customer Contact Information
+              <h4 className="text-xs font-bold text-charcoal-800 uppercase tracking-wider flex items-center gap-2">
+                <User className="w-4 h-4 text-sage-700" />
+                Customer Contact Details
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Full Name */}
                 <div>
-                  <label className="text-xs font-medium text-slate-700 block mb-1">
-                    Full Name <span className="text-red-500">*</span>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    Full Name <span className="text-peach-600">*</span>
                   </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="e.g. Ali Ahmed"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className={`w-full text-xs py-2.5 px-3 rounded-xl border ${
-                        errors.fullName ? 'border-red-400 bg-red-50/50' : 'border-slate-300 bg-white'
-                      } focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600`}
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    placeholder="e.g. Ayesha Khan"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className={`w-full text-xs py-2.5 px-3 rounded-xl border ${
+                      errors.fullName ? 'border-red-400 bg-red-50/50' : 'border-sage-200 bg-white'
+                    } focus:outline-none focus:ring-2 focus:ring-sage-500/20`}
+                  />
                   {errors.fullName && <p className="text-[11px] text-red-600 mt-1">{errors.fullName}</p>}
                 </div>
 
-                {/* WhatsApp Phone */}
                 <div>
-                  <label className="text-xs font-medium text-slate-700 block mb-1">
-                    WhatsApp / Mobile Number <span className="text-red-500">*</span>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    WhatsApp / Phone Number <span className="text-peach-600">*</span>
                   </label>
-                  <div className="relative">
-                    <input
-                      type="tel"
-                      placeholder="0300 1234567"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className={`w-full text-xs py-2.5 px-3 rounded-xl border ${
-                        errors.phone ? 'border-red-400 bg-red-50/50' : 'border-slate-300 bg-white'
-                      } focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600`}
-                    />
-                  </div>
+                  <input
+                    type="tel"
+                    placeholder="0300 1234567"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className={`w-full text-xs py-2.5 px-3 rounded-xl border ${
+                      errors.phone ? 'border-red-400 bg-red-50/50' : 'border-sage-200 bg-white'
+                    } focus:outline-none focus:ring-2 focus:ring-sage-500/20`}
+                  />
                   {errors.phone && <p className="text-[11px] text-red-600 mt-1">{errors.phone}</p>}
                 </div>
 
-                {/* Email Address */}
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-slate-700 block mb-1">
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
                     Email Address (for computerized PDF invoice)
                   </label>
                   <input
                     type="email"
-                    placeholder="name@example.com"
+                    placeholder="name@university.edu.pk"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className={`w-full text-xs py-2.5 px-3 rounded-xl border ${
-                      errors.email ? 'border-red-400 bg-red-50/50' : 'border-slate-300 bg-white'
-                    } focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600`}
+                      errors.email ? 'border-red-400 bg-red-50/50' : 'border-sage-200 bg-white'
+                    } focus:outline-none focus:ring-2 focus:ring-sage-500/20`}
                   />
                   {errors.email && <p className="text-[11px] text-red-600 mt-1">{errors.email}</p>}
                 </div>
@@ -226,19 +217,19 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
             </div>
 
             {/* Delivery Destination */}
-            <div className="space-y-4 pt-2 border-t border-slate-100">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-emerald-600" />
-                Shipping Destination (Pakistan)
+            <div className="space-y-4 pt-2 border-t border-sage-200/60">
+              <h4 className="text-xs font-bold text-charcoal-800 uppercase tracking-wider flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-sage-700" />
+                Delivery Destination (Pakistan)
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-medium text-slate-700 block mb-1">City</label>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">City</label>
                   <select
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full text-xs py-2.5 px-3 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    className="w-full text-xs py-2.5 px-3 rounded-xl border border-sage-200 bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/20"
                   >
                     {PAKISTAN_CITIES.map((c) => (
                       <option key={c.name} value={c.name}>
@@ -249,55 +240,68 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-slate-700 block mb-1">
-                    Complete Street Address <span className="text-red-500">*</span>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    Complete Street / Campus Address <span className="text-peach-600">*</span>
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="House / Office #, Street, Block, Phase / Sector, Landmark"
+                    placeholder="Hostel / Office / House #, Street, Sector, Landmark"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className={`w-full text-xs p-3 rounded-xl border ${
-                      errors.address ? 'border-red-400 bg-red-50/50' : 'border-slate-300 bg-white'
-                    } focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600`}
+                      errors.address ? 'border-red-400 bg-red-50/50' : 'border-sage-200 bg-white'
+                    } focus:outline-none focus:ring-2 focus:ring-sage-500/20`}
                   />
                   {errors.address && <p className="text-[11px] text-red-600 mt-1">{errors.address}</p>}
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-medium text-slate-700 block mb-1">
-                    Special Notes or Printing Instructions (Optional)
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    Special Printing Instructions (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Please put transparent sheet on front, call before delivery"
+                    placeholder="e.g. Leave margin for binder clip, frosted front cover"
                     value={specialInstructions}
                     onChange={(e) => setSpecialInstructions(e.target.value)}
-                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-300 bg-white focus:outline-none"
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-sage-200 bg-white focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Payment Options */}
-            <div className="space-y-3 pt-2 border-t border-slate-100">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-emerald-600" />
-                Select Payment Method
+            {/* Manual Payment Method Selection */}
+            <div className="space-y-3 pt-2 border-t border-sage-200/60">
+              <h4 className="text-xs font-bold text-charcoal-800 uppercase tracking-wider flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-sage-700" />
+                Payment Method (Manual Verification)
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('cod')}
+                  onClick={() => setPaymentMethod('easypaisa')}
                   className={`p-3 rounded-2xl border text-left transition-all ${
-                    paymentMethod === 'cod'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/30'
-                      : 'border-slate-200 bg-white text-slate-700'
+                    paymentMethod === 'easypaisa'
+                      ? 'border-sage-700 bg-sage-50 text-charcoal-900 font-bold ring-2 ring-sage-500/30'
+                      : 'border-sage-200 bg-white text-charcoal-700'
                   }`}
                 >
-                  <span className="text-xs font-bold block">Cash on Delivery</span>
-                  <span className="text-[10px] text-slate-500 mt-1 block">Pay courier at your doorstep</span>
+                  <span className="text-xs font-bold block">Easypaisa</span>
+                  <span className="text-[10px] text-charcoal-500 mt-0.5 block">Mobile Wallet</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('jazzcash')}
+                  className={`p-3 rounded-2xl border text-left transition-all ${
+                    paymentMethod === 'jazzcash'
+                      ? 'border-sage-700 bg-sage-50 text-charcoal-900 font-bold ring-2 ring-sage-500/30'
+                      : 'border-sage-200 bg-white text-charcoal-700'
+                  }`}
+                >
+                  <span className="text-xs font-bold block">JazzCash</span>
+                  <span className="text-[10px] text-charcoal-500 mt-0.5 block">Mobile Wallet</span>
                 </button>
 
                 <button
@@ -305,27 +309,31 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
                   onClick={() => setPaymentMethod('bank_transfer')}
                   className={`p-3 rounded-2xl border text-left transition-all ${
                     paymentMethod === 'bank_transfer'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/30'
-                      : 'border-slate-200 bg-white text-slate-700'
+                      ? 'border-sage-700 bg-sage-50 text-charcoal-900 font-bold ring-2 ring-sage-500/30'
+                      : 'border-sage-200 bg-white text-charcoal-700'
                   }`}
                 >
-                  <span className="text-xs font-bold block">Raast / Bank Transfer</span>
-                  <span className="text-[10px] text-slate-500 mt-1 block">Meezan, HBL, Allied IBFT</span>
+                  <span className="text-xs font-bold block">Bank Transfer</span>
+                  <span className="text-[10px] text-charcoal-500 mt-0.5 block">IBFT / Raast</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('easypaisa_jazzcash')}
+                  onClick={() => setPaymentMethod('cash')}
                   className={`p-3 rounded-2xl border text-left transition-all ${
-                    paymentMethod === 'easypaisa_jazzcash'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/30'
-                      : 'border-slate-200 bg-white text-slate-700'
+                    paymentMethod === 'cash'
+                      ? 'border-sage-700 bg-sage-50 text-charcoal-900 font-bold ring-2 ring-sage-500/30'
+                      : 'border-sage-200 bg-white text-charcoal-700'
                   }`}
                 >
-                  <span className="text-xs font-bold block">EasyPaisa / JazzCash</span>
-                  <span className="text-[10px] text-slate-500 mt-1 block">Instant mobile wallet</span>
+                  <span className="text-xs font-bold block">Cash Pickup</span>
+                  <span className="text-[10px] text-charcoal-500 mt-0.5 block">Local Studio</span>
                 </button>
               </div>
+
+              <p className="text-[11px] text-charcoal-500">
+                ℹ️ Note: Payment proof is submitted after order placement and verified by a studio manager before issuing an official paid receipt.
+              </p>
             </div>
 
             {/* Submit Action */}
@@ -333,89 +341,90 @@ export const CustomerCheckoutModal: React.FC<CustomerCheckoutModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-4 px-6 rounded-2xl font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 shadow-lg shadow-emerald-700/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                className="w-full py-4 px-6 rounded-2xl font-bold text-white bg-gradient-to-r from-sage-700 via-charcoal-800 to-charcoal-950 hover:from-sage-800 hover:to-black shadow-soft hover:shadow-float active:scale-[0.99] transition-all flex items-center justify-center gap-2 text-xs tracking-wide disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Generating Order...</span>
+                  <span>Generating Order & Invoice...</span>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-5 h-5" />
-                    <span>Confirm Order ({formatPKR(pricing.grandTotal)})</span>
+                    <CheckCircle2 className="w-4 h-4 text-peach-300" />
+                    <span>Place Order ({formatPKR(pricing.grandTotal)})</span>
                   </>
                 )}
               </button>
             </div>
           </form>
         ) : (
-          /* Order Success Confirmation View */
+          /* Order Placed Confirmation Screen */
           <div className="p-6 sm:p-8 space-y-6 text-center">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="w-10 h-10" />
+            <div className="w-14 h-14 rounded-full bg-sage-100 text-sage-700 flex items-center justify-center mx-auto shadow-inner">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
 
             <div>
-              <span className="text-xs font-bold text-emerald-700 uppercase tracking-widest">
-                Order Received Successfully!
+              <span className="text-xs font-serif font-bold text-sage-800 uppercase tracking-widest">
+                Order Received • Payment Pending Review
               </span>
-              <h3 className="text-2xl font-extrabold text-slate-900 mt-1">
+              <h3 className="text-2xl font-serif font-bold text-charcoal-900 mt-1">
                 Order #{placedOrder.orderId}
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Assalam-o-Alaikum {placedOrder.fullName}, thank you for choosing PrintOS Pakistan.
+              <p className="text-xs text-charcoal-600 mt-1">
+                Thank you, {placedOrder.fullName}. Your order has been registered in the {GPRESS_BRAND.fullName} production database.
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left text-xs space-y-2 max-w-md mx-auto">
+            {/* Itemized Snapshot */}
+            <div className="bg-white border border-sage-200 rounded-2xl p-4 text-left text-xs space-y-2 max-w-md mx-auto shadow-xs">
               <div className="flex justify-between">
-                <span className="text-slate-500">Document:</span>
-                <span className="font-semibold text-slate-900">{placedOrder.pdfInfo?.name}</span>
+                <span className="text-charcoal-500">Document:</span>
+                <span className="font-semibold text-charcoal-900">{placedOrder.pdfInfo?.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Pages & Copies:</span>
-                <span className="font-semibold text-slate-900">
-                  {placedOrder.pricing.totalPages} pages × {placedOrder.config.copies} copies
+                <span className="text-charcoal-500">Pages & Copies:</span>
+                <span className="font-semibold text-charcoal-900">
+                  {placedOrder.pricing.totalPages} pgs × {placedOrder.config.copies} copies
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Destination:</span>
-                <span className="font-semibold text-slate-900">{placedOrder.city}</span>
+                <span className="text-charcoal-500">Destination:</span>
+                <span className="font-semibold text-charcoal-900">{placedOrder.city}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Total Payable:</span>
-                <span className="font-extrabold text-emerald-700 text-sm">
+              <div className="flex justify-between border-t border-sage-100 pt-2 font-serif">
+                <span className="text-charcoal-600">Total Payable:</span>
+                <span className="font-bold text-charcoal-900 text-sm">
                   {formatPKR(placedOrder.pricing.grandTotal)}
                 </span>
               </div>
             </div>
 
-            <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl max-w-md mx-auto text-xs text-emerald-900 text-left">
-              <p className="font-semibold flex items-center gap-1.5">
-                <MessageCircle className="w-4 h-4 text-emerald-700 shrink-0" />
-                Next Step: Confirm on WhatsApp
-              </p>
-              <p className="text-[11px] text-emerald-800 mt-1">
-                Share your order directly to our WhatsApp support team to prioritize queue processing and verify your print proof.
-              </p>
-            </div>
+            {/* Download Confirmation / Invoice Button */}
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center max-w-md mx-auto">
+              <button
+                type="button"
+                onClick={() => openPrintableDocument(placedOrder, 'invoice')}
+                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-charcoal-800 bg-ivory-200 hover:bg-ivory-300 border border-sage-300 flex items-center justify-center gap-2 shadow-xs"
+              >
+                <FileText className="w-4 h-4 text-sage-700" />
+                <span>Download Invoice / Confirmation</span>
+              </button>
 
-            <div className="flex flex-col sm:flex-row gap-3 justify-center max-w-md mx-auto">
               <a
                 href={buildWhatsAppLinkFromOrder(placedOrder)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 py-3 px-4 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md flex items-center justify-center gap-2 text-xs"
+                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-white bg-sage-700 hover:bg-sage-800 flex items-center justify-center gap-2 shadow-xs"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Confirm on WhatsApp</span>
+                <span>Submit Proof on WhatsApp</span>
               </a>
-
-              <button
-                onClick={onClose}
-                className="py-3 px-4 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 text-xs"
-              >
-                Close & Return
-              </button>
             </div>
+
+            <button
+              onClick={onClose}
+              className="py-2 px-4 text-xs font-semibold text-charcoal-500 hover:text-charcoal-800"
+            >
+              Close & Return to Studio
+            </button>
           </div>
         )}
       </div>

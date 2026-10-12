@@ -1,6 +1,7 @@
-import { CustomerOrderData, PrintJobConfig, PriceBreakdown, PdfFileInfo } from '../types';
+import { CustomerOrderData, PrintJobConfig, PriceBreakdown, PdfFileInfo, CustomQuoteRequest } from '../types';
 import { DEFAULT_PRICING_RATES } from '../config/pricing';
 import { formatPKR } from './formatters';
+import { GPRESS_BRAND, getActiveWhatsAppNumber } from '../config/brand';
 
 interface WhatsAppMessageParams {
   supportPhone?: string;
@@ -17,35 +18,37 @@ interface WhatsAppMessageParams {
 }
 
 /**
- * Creates an encoded WhatsApp URL for immediate contact or order submission.
+ * Creates an encoded WhatsApp URL for immediate contact, custom quote, or order submission.
  */
 export function buildWhatsAppLink(params: WhatsAppMessageParams): string {
-  const phone = (params.supportPhone || '+923001234567').replace(/\D/g, '');
+  const activeNumber = params.supportPhone || getActiveWhatsAppNumber();
+  const phone = activeNumber.replace(/\D/g, '');
 
   if (!params.orderId && !params.config) {
     // Generic inquiry message
-    const greetingText = `Assalam-o-Alaikum PrintOS team! 🖨️\nI would like to inquire about printing services and customized products.`;
+    const greetingText = `Assalam-o-Alaikum ${GPRESS_BRAND.fullName} team! 🎨✨\nI'm exploring your website and would like to inquire about printing and personalized products.`;
     return `https://wa.me/${phone}?text=${encodeURIComponent(greetingText)}`;
   }
 
   const lines: string[] = [];
-  lines.push(`🖨️ *NEW ORDER INQUIRY - PRINTOS*`);
+  lines.push(`📖 *NEW ORDER - ${GPRESS_BRAND.fullName.toUpperCase()} (${GPRESS_BRAND.name})*`);
+  lines.push(`_“${GPRESS_BRAND.tagline}”_`);
   if (params.orderId) {
-    lines.push(`*Order ID:* #${params.orderId}`);
+    lines.push(`*Order Ref:* #${params.orderId}`);
   }
-  lines.push(`──────────────────`);
+  lines.push(`────────────────────────`);
 
   if (params.customerName) {
     lines.push(`👤 *Customer:* ${params.customerName}`);
     if (params.customerPhone) lines.push(`📞 *Phone:* ${params.customerPhone}`);
     if (params.city) lines.push(`📍 *City:* ${params.city}`);
     if (params.address) lines.push(`🏠 *Address:* ${params.address}`);
-    lines.push(`──────────────────`);
+    lines.push(`────────────────────────`);
   }
 
   if (params.pdfInfo) {
     lines.push(`📄 *Document:* ${params.pdfInfo.name}`);
-    lines.push(`📑 *Total Pages:* ${params.pdfInfo.pageCount} pages`);
+    lines.push(`📑 *Pages Detected:* ${params.pdfInfo.pageCount} pages`);
   }
 
   if (params.config) {
@@ -54,37 +57,38 @@ export function buildWhatsAppLink(params: WhatsAppMessageParams): string {
     
     lines.push(`⚙️ *Specifications:*`);
     lines.push(`• Paper: ${params.config.paperSize.toUpperCase()} (${params.config.paperGsm.replace('_', ' ')})`);
-    lines.push(`• Color: ${params.config.colorMode === 'bw' ? 'Black & White' : params.config.colorMode === 'color' ? 'Full Color' : 'Custom Pages'}`);
-    lines.push(`• Printing: ${params.config.printSides === 'double' ? 'Double Sided (Duplex)' : 'Single Sided'}`);
+    lines.push(`• Output: ${params.config.colorMode === 'bw' ? 'Monochrome' : params.config.colorMode === 'color' ? 'Full Color' : 'Selected Pages Color'}`);
+    lines.push(`• Print Sides: ${params.config.printSides === 'double' ? 'Double-Sided Duplex' : 'Single-Sided'}`);
     lines.push(`• Binding: ${bindingName}`);
     if (params.config.lamination !== 'none') {
       lines.push(`• Lamination: ${laminationName}`);
     }
     lines.push(`• Copies: *${params.config.copies}*`);
     if (params.config.urgentOrder) {
-      lines.push(`⚡ *Priority:* Urgent 24h Order`);
+      lines.push(`⚡ *Priority:* Express Rush (+20%)`);
     }
   }
 
   if (params.pricing) {
-    lines.push(`──────────────────`);
+    lines.push(`────────────────────────`);
     lines.push(`💰 *PRICING BREAKDOWN:*`);
     lines.push(`• Print Cost: ${formatPKR(params.pricing.totalPrintCost)}`);
     if (params.pricing.totalBindingCost > 0) {
       lines.push(`• Binding Cost: ${formatPKR(params.pricing.totalBindingCost)}`);
     }
     if (params.pricing.discountAmount > 0) {
-      lines.push(`• Bulk Discount (${params.pricing.discountPercent}%): -${formatPKR(params.pricing.discountAmount)}`);
+      lines.push(`• Bulk Savings (${params.pricing.discountPercent}%): -${formatPKR(params.pricing.discountAmount)}`);
     }
-    lines.push(`• Delivery Fee: ${params.pricing.deliveryFee === 0 ? 'FREE' : formatPKR(params.pricing.deliveryFee)}`);
-    lines.push(`💵 *GRAND TOTAL:* *${formatPKR(params.pricing.grandTotal)}*`);
+    lines.push(`• Delivery: ${params.pricing.deliveryFee === 0 ? 'FREE' : formatPKR(params.pricing.deliveryFee)}`);
+    lines.push(`💵 *TOTAL AMOUNT:* *${formatPKR(params.pricing.grandTotal)}*`);
   }
 
   if (params.paymentMethod) {
     const methodNames: Record<string, string> = {
-      cod: 'Cash on Delivery (COD)',
-      bank_transfer: 'Direct Bank Transfer / Raast',
-      easypaisa_jazzcash: 'EasyPaisa / JazzCash',
+      easypaisa: 'Easypaisa',
+      jazzcash: 'JazzCash',
+      bank_transfer: 'Bank Transfer (IBFT/Raast)',
+      cash: 'Cash on Delivery (Local)',
     };
     lines.push(`💳 *Payment Method:* ${methodNames[params.paymentMethod] || params.paymentMethod}`);
   }
@@ -93,8 +97,8 @@ export function buildWhatsAppLink(params: WhatsAppMessageParams): string {
     lines.push(`📝 *Note:* ${params.specialInstructions}`);
   }
 
-  lines.push(`──────────────────`);
-  lines.push(`Please confirm my order and share invoice/payment details. Thank you!`);
+  lines.push(`────────────────────────`);
+  lines.push(`Kindly verify my order details. Thank you!`);
 
   const fullText = lines.join('\n');
   return `https://wa.me/${phone}?text=${encodeURIComponent(fullText)}`;
@@ -117,4 +121,31 @@ export function buildWhatsAppLinkFromOrder(order: CustomerOrderData, supportPhon
     paymentMethod: order.paymentMethod,
     specialInstructions: order.specialInstructions,
   });
+}
+
+/**
+ * Builds a WhatsApp URL for custom quote inquiries
+ */
+export function buildWhatsAppCustomQuoteLink(quote: CustomQuoteRequest): string {
+  const activeNumber = getActiveWhatsAppNumber();
+  const phone = activeNumber.replace(/\D/g, '');
+
+  const lines = [
+    `✨ *CUSTOM CREATIVE REQUEST - ${GPRESS_BRAND.fullName.toUpperCase()}*`,
+    `_“${GPRESS_BRAND.tagline}”_`,
+    `────────────────────────`,
+    `👤 *Name:* ${quote.fullName}`,
+    `📞 *Phone:* ${quote.phone}`,
+    `📧 *Email:* ${quote.email || 'N/A'}`,
+    `🎨 *Product / Service:* ${quote.productType}`,
+    `🔢 *Target Quantity:* ${quote.quantity}`,
+    quote.dimensionsOrSpecs ? `📐 *Dimensions / Stock:* ${quote.dimensionsOrSpecs}` : '',
+    quote.budgetPkr ? `💰 *Target Budget:* ${quote.budgetPkr}` : '',
+    `📝 *Project Vision / Notes:*`,
+    `${quote.description}`,
+    `────────────────────────`,
+    `I'd love to discuss feasibility, sample stocks, and get an estimate. Thanks!`,
+  ].filter(Boolean);
+
+  return `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
